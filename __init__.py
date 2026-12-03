@@ -1,4 +1,4 @@
 from colorama import Fore
 
-VERSION = "1.21.4"
+VERSION = "1.21.5"
 ACCENT_COLOR = Fore.CYAN
