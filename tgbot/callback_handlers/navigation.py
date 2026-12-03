@@ -4,9 +4,7 @@ from aiogram.fsm.context import FSMContext
 
 from .. import templates as templ
 from .. import callback_datas as calls
-from ..helpful import throw_float_message, do_auth
-
-from settings import Settings as sett
+from ..helpful import throw_float_message
 
 
 router = Router()
@@ -14,12 +12,6 @@ router = Router()
 
 @router.callback_query(calls.MenuNavigation.filter())
 async def callback_menu_navigation(callback: CallbackQuery, callback_data: calls.MenuNavigation, state: FSMContext):
-    await state.set_state(None)
-    
-    config = sett.get("config")
-    if callback.from_user.id not in config["telegram"]["bot"]["signed_users"]:
-        return await do_auth(callback.message, state)
-
     await state.set_state(None)
     to = callback_data.to
     
