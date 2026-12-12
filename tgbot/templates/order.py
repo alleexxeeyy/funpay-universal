@@ -57,7 +57,7 @@ def order_text(order: Order, date=None):
         text = escape_html(order.review.text or "") if order.review.text else "<i>Без текста</i>"
         review_str = f"<b>🌟 Отзыв от {author}:</b> {stars}\n<blockquote>{text}</blockquote>"
         if order.review.reply:
-            review_str += f"\n<b>↩️ Ваш ответ:</b>\n<blockquote>{escape_html(order.review.reply)}</blockquote>"
+            review_str += f"\n\n<b>↩️ Ваш ответ:</b>\n<blockquote>{escape_html(order.review.reply)}</blockquote>"
 
     date_str = ""
     if date is not None:
