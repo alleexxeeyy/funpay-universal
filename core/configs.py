@@ -32,7 +32,6 @@ SECRET_PATHS = [
     ("funpay", "api", "proxy"),
     ("telegram", "api", "token"),
     ("telegram", "api", "proxy"),
-    ("telegram", "api", "custom_api_url"),
     ("telegram", "bot", "password")
 ]
 KEEP_ALWAYS = [
