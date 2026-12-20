@@ -50,7 +50,7 @@ from support_api import FunPaySupportAPI
 from .msg_types import (
     msg_account, 
     msg_user_from_message, 
-    msg_user_from_profile,
+    MsgUser,
     msg_order, 
     msg_chat, 
     msg_review
@@ -116,22 +116,31 @@ class FunPayBot:
 
     def msg(self, message_name: str, messages_config_name: str = "messages",
             messages_data: dict = DATA, **kwargs) -> str | None:
-        kwargs["account"] = msg_account(self.account)
-
-        messages = sett.get(messages_config_name, messages_data) or {}
-        mess = messages.get(message_name, {})
-        if not mess.get("enabled"):
-            return None
-        message_lines: list[str] = mess.get("text", [])
-        if not message_lines:
-            return f"Сообщение {message_name} пустое"
         try:
-            msg = self._format_msg_text("\n".join(message_lines), **kwargs)
-            return msg
-        except:
-            pass
-        return f"Не удалось получить сообщение {message_name}"
-    
+            messages = sett.get(messages_config_name, messages_data) or {}
+            mess = messages.get(message_name, {})
+            if not mess.get("enabled"):
+                return None
+            lines = mess.get("text")
+            if not isinstance(lines, list):
+                raise TypeError
+            kwargs["account"] = msg_account(self.account)
+            text = self._format_msg_text("\n".join(lines), **kwargs)
+            if text.strip():
+                return text
+            reason = "пустой текст"
+        except Exception as e:
+            reason = type(e).__name__
+
+        logger.error(f"{Fore.LIGHTRED_EX}Не удалось подготовить сообщение {message_name}: {Fore.WHITE}{reason}")
+        try:
+            self.log_to_tg(log_text(
+                f"⚠️ Сообщение {escape(message_name)} не отправлено ({reason}). Проверьте текст в настройках сообщений."
+            ))
+        except Exception as e:
+            logger.error(f"{Fore.LIGHTRED_EX}Не удалось уведомить в Telegram: {Fore.WHITE}{type(e).__name__}")
+        return None
+
     def get_lot_by_title(self, title: str, subcategory: types.SubCategory | None = None,
                          subcategory_id: int | None = None, max_attempts: int = 3) -> types.LotShortcut:
         """
@@ -611,6 +620,7 @@ class FunPayBot:
                     order_title=event.order.description,
                     order_amount=event.order.amount,
                     order=msg_order(event.order),
+                    user=MsgUser(str(event.order.buyer_id or "-"), event.order.buyer_username or "-"),
                 ))
 
         logger.warning(
@@ -663,18 +673,18 @@ class FunPayBot:
             and self.config["funpay"]["auto_review_replies"]
             and not is_blacklisted(event.message.chat_name)
         ):
-            self.account.send_review(
-                order_id=review_order_id, 
-                text=self.msg(
-                    "order_review_reply",
-                    review_date=datetime.now().strftime("%d.%m.%Y"),
-                    order_title=order_title or "?",
-                    order_amount=order.amount or "?",
-                    order_price=order.sum or "?",
-                    order=msg_order(order),
-                    review=msg_review(order.review),
-                )
+            text = self.msg(
+                "order_review_reply",
+                review_date=datetime.now().strftime("%d.%m.%Y"),
+                order_title=order_title or "?",
+                order_amount=order.amount or "?",
+                order_price=order.sum or "?",
+                order=msg_order(order),
+                user=MsgUser(str(order.buyer_id or "-"), order.buyer_username or "-"),
+                review=msg_review(order.review),
             )
+            if text:
+                self.account.send_review(order_id=review_order_id, text=text)
 
     async def _on_new_message(self, event: NewMessageEvent):
         # Тип сообщения FunPayAPI угадывает по тексту, а покупатель может написать «отзыв к заказу #…» сам.
@@ -723,7 +733,7 @@ class FunPayBot:
                 get_telegram_bot().call_seller(event.message.author, this_chat.id), 
                 get_telegram_bot_loop()
             )
-            self.send_message(this_chat.id, self.msg("cmd_seller"))
+            self.send_message(this_chat.id, self.msg("cmd_seller", user=msg_user_from_message(event.message)))
         
         if event.message.text.lower() in [key.lower() for key in self.custom_commands.keys()]:
             message = "\n".join(self.custom_commands[event.message.text])
@@ -769,7 +779,7 @@ class FunPayBot:
             order_title=event.order.description,
             order_amount=event.order.amount,
             order=msg_order(event.order),
-            user=msg_user_from_profile(self.account.get_user(event.order.buyer_id)),
+            user=MsgUser(str(event.order.buyer_id or "-"), event.order.buyer_username or "-"),
         ))
         
         lot = self.get_lot_by_order_title(event.order.description, event.order.subcategory)
@@ -808,6 +818,7 @@ class FunPayBot:
                 order_title=event.order.description,
                 order_amount=event.order.amount,
                 order=msg_order(event.order),
+                user=MsgUser(str(event.order.buyer_id or "-"), event.order.buyer_username or "-"),
             ))
         elif event.order.status is OrderStatuses.REFUNDED:
             self.send_message(this_chat.id, self.msg("order_refunded",
@@ -815,6 +826,7 @@ class FunPayBot:
                 order_title=event.order.description,
                 order_amount=event.order.amount,
                 order=msg_order(event.order),
+                user=MsgUser(str(event.order.buyer_id or "-"), event.order.buyer_username or "-"),
             ))
 
 
