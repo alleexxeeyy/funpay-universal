@@ -93,6 +93,16 @@ def is_legacy_password_login() -> bool:
     return not config["telegram"]["bot"]["signed_users"] and bool(config["telegram"]["bot"]["password"])
 
 
+def requests_enabled() -> bool:
+    return bool(sett.get("config")["telegram"]["bot"].get("access_requests", True))
+
+
+def set_requests_enabled(enabled: bool):
+    config = sett.get("config")
+    config["telegram"]["bot"]["access_requests"] = bool(enabled)
+    sett.set("config", config)
+
+
 def _get_requests() -> dict:
     now = time.time()
     requests = data.get("access_requests", SYSTEM_DATA) or {}

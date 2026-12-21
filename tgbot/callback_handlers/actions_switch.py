@@ -7,7 +7,7 @@ from settings import Settings as sett
 
 from .navigation import *
 from .page import callback_message_page, callback_module_page
-from .pagination import callback_blacklist_pagination
+from .pagination import callback_blacklist_pagination, callback_signed_users_pagination
 from .. import templates as templ
 from .. import callback_datas as calls
 from .. import states as states
@@ -117,6 +117,18 @@ async def callback_switch_updates_auto_update(callback: CallbackQuery, state: FS
     
     return await callback_menu_navigation(
         callback, calls.MenuNavigation(to="updates"), state
+    )
+
+
+@router.callback_query(F.data.in_({"enable_access_requests", "disable_access_requests"}))
+async def callback_switch_access_requests(callback: CallbackQuery, state: FSMContext):
+    from core import access
+
+    await state.set_state(None)
+    access.set_requests_enabled(callback.data == "enable_access_requests")
+    last_page = (await state.get_data()).get("last_page", 0)
+    return await callback_signed_users_pagination(
+        callback, calls.SignedUsersPagination(page=last_page), state
     )
 
 

@@ -43,6 +43,13 @@ async def do_auth(message: Message, state: FSMContext) -> Message | None:
         )
 
     chat = message.chat # do_auth зовут и с сообщением бота из колбэка — в личке chat и есть пользователь
+    if not access.requests_enabled():
+        return await throw_float_message(
+            state=state,
+            message=message,
+            text=templ.access_closed_text(chat.id)
+        )
+
     requested = access.can_request_access(chat.id)
     if requested:
         access.remember_request(chat.id, chat.username, chat.full_name)
