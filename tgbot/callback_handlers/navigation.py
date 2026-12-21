@@ -1,13 +1,52 @@
+import asyncio
+from threading import Lock
+
 from aiogram import Router
 from aiogram.types import CallbackQuery
 from aiogram.fsm.context import FSMContext
 
+from data import Data, SYSTEM_DATA
+
 from .. import templates as templ
 from .. import callback_datas as calls
-from ..helpful import throw_float_message
+from ..helpful import answer_callback, notify, throw_float_message
 
 
 router = Router()
+_menu_lock = Lock()
+
+
+def _toggle_section(chat_id: int, name: str) -> bool:
+    with _menu_lock:
+        sections = Data.get("menu_sections", SYSTEM_DATA)
+        if not isinstance(sections, dict):
+            return False
+        key = str(chat_id)
+        current = sections.get(key)
+        collapsed = set(current) if isinstance(current, list) and all(isinstance(s, str) for s in current) else set()
+        collapsed ^= {name}
+        if collapsed:
+            sections[key] = sorted(collapsed)
+        else:
+            sections.pop(key, None)
+        Data.set("menu_sections", sections, SYSTEM_DATA)
+        return Data.get("menu_sections", SYSTEM_DATA) == sections
+
+
+@router.callback_query(calls.MenuSection.filter())
+async def callback_menu_section(callback: CallbackQuery, callback_data: calls.MenuSection):
+    if callback_data.name not in templ.MENU_SECTIONS or not hasattr(callback.message, "edit_reply_markup"):
+        return await answer_callback(callback.bot, callback)
+
+    chat_id = callback.message.chat.id
+    if not await asyncio.to_thread(_toggle_section, chat_id, callback_data.name):
+        return await notify(callback, "❌ Не удалось сохранить вид меню, попробуйте ещё раз", alert=True)
+
+    try:
+        await callback.message.edit_reply_markup(reply_markup=templ.menu_kb(chat_id))
+    except Exception:
+        pass # старое сообщение уже нельзя изменить, вид сохранён для следующего открытия
+    await answer_callback(callback.bot, callback)
 
 
 @router.callback_query(calls.MenuNavigation.filter())
@@ -17,7 +56,7 @@ async def callback_menu_navigation(callback: CallbackQuery, callback_data: calls
     
     if to == "default":
         await throw_float_message(
-            state, callback.message, templ.menu_text(), templ.menu_kb(), callback
+            state, callback.message, templ.menu_text(), templ.menu_kb(callback.message.chat.id), callback
         )
     elif to == "events":
         await throw_float_message(

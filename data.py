@@ -52,7 +52,12 @@ DISABLED_MODULES = DataFile(
     path="bot_data/disabled_modules.json",
     default=[]
 )
-SYSTEM_DATA = [BOOT_MARKER, OWNER_LINK, ACCESS_REQUESTS, DISABLED_MODULES]
+MENU_SECTIONS = DataFile(
+    name="menu_sections",
+    path="bot_data/menu_sections.json",
+    default={}
+)
+SYSTEM_DATA = [BOOT_MARKER, OWNER_LINK, ACCESS_REQUESTS, DISABLED_MODULES, MENU_SECTIONS]
 
 
 def get_json(path: str, default: dict | list) -> dict:

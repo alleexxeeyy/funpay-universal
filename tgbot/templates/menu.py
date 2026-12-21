@@ -2,8 +2,12 @@ import textwrap
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 from __init__ import VERSION
+from data import Data as data, SYSTEM_DATA
 
 from .. import callback_datas as calls
+
+
+MENU_SECTIONS = ("settings", "control", "system", "links")
 
 
 def menu_text():
@@ -14,62 +18,92 @@ def menu_text():
     return txt
 
 
-def menu_kb():
-    rows = [
-        [InlineKeyboardButton(text="━━━  НАСТРОЙКИ  ━━━", callback_data="null_answer")],
-        [
-        InlineKeyboardButton(text="🔒 Авторизация", callback_data=calls.MenuNavigation(to="auth").pack()),
-        InlineKeyboardButton(text="🛜 Соединение", callback_data=calls.MenuNavigation(to="conn").pack()),
-        ],
-        [
-        InlineKeyboardButton(text="💬 Сообщения", callback_data=calls.MessagesPagination(page=0).pack()),
-        InlineKeyboardButton(text="❗ Команды", callback_data=calls.CustomCommandsPagination(page=0).pack()),
-        ],
-        [
-        InlineKeyboardButton(text="🚀 Авто-выдача", callback_data=calls.AutoDeliveriesPagination(page=0).pack()),
-        InlineKeyboardButton(text="📞 Авто-тикеты", callback_data=calls.MenuNavigation(to="tickets").pack()),
-        ],
-        [
-        InlineKeyboardButton(text="🔔 Уведомления", callback_data=calls.MenuNavigation(to="notifications").pack()),
-        InlineKeyboardButton(text="⚡ Быстрые ответы", callback_data=calls.FastRepliesPagination(page=0).pack()),
-        ],
-        [
-        InlineKeyboardButton(text="💸 Авто-вывод", callback_data=calls.MenuNavigation(to="withdrawal").pack()),
-        InlineKeyboardButton(text="🔧 Прочее", callback_data=calls.MenuNavigation(to="other").pack()),
-        ],
-        [InlineKeyboardButton(text="🚫 Чёрный список", callback_data=calls.BlacklistPagination(page=0).pack())],
-        [InlineKeyboardButton(text="━━━  УПРАВЛЕНИЕ  ━━━", callback_data="null_answer")],
-        [
-        InlineKeyboardButton(text="👤 Профиль", callback_data=calls.MenuNavigation(to="profile").pack()),
-        InlineKeyboardButton(text="📊 Статистика", callback_data=calls.StatsNavigation(to="day").pack()),
-        ],
-        [
-        InlineKeyboardButton(text="💬 Чаты", callback_data=calls.ChatsPagination(page=0).pack()),
-        InlineKeyboardButton(text="📋 Заказы", callback_data=calls.OrdersPagination(page=0).pack()),
-        ],
-        [
-        InlineKeyboardButton(text="🛍️ Лоты", callback_data=calls.LotsPagination(page=0).pack()),
-        InlineKeyboardButton(text="🌟 Отзывы", callback_data=calls.ReviewsPagination(page=0).pack()),
-        ],
-        [InlineKeyboardButton(text="━━━  СИСТЕМА  ━━━", callback_data="null_answer")],
-        [
-        InlineKeyboardButton(text="🔃 Обновления", callback_data=calls.MenuNavigation(to="updates").pack()),
-        InlineKeyboardButton(text="🗒️ Логи", callback_data=calls.MenuNavigation(to="logs").pack()),
-        ],
-        [
-        InlineKeyboardButton(text="🔌 Модули", callback_data=calls.ModulesPagination(page=0).pack()),
-        InlineKeyboardButton(text="🔑 Авторизации", callback_data=calls.SignedUsersPagination(page=0).pack())
-        ],
-        [InlineKeyboardButton(text="🗂 Конфиги", callback_data=calls.MenuNavigation(to="configs").pack())],
-        [InlineKeyboardButton(text="━━━  ССЫЛКИ  ━━━", callback_data="null_answer")],
-        [
-        InlineKeyboardButton(text="📢 Новости", url="https://t.me/friedfunpay"), 
-        InlineKeyboardButton(text="🧩 Плагины", url="https://t.me/friedshopbot"),
-        ],
-        [
-        InlineKeyboardButton(text="👨‍💻 Разработчик", url="https://t.me/friedfluoride"), 
-        InlineKeyboardButton(text="🐈‍⬛ GitHub", url="https://github.com/alleexxeeyy/funpay-universal"),
-        ]
+def collapsed_sections(chat_id) -> set[str]:
+    if chat_id is None:
+        return set()
+    try:
+        return set(data.get("menu_sections", SYSTEM_DATA).get(str(chat_id)) or [])
+    except Exception:
+        return set()
+
+
+def _section_row(name: str, title: str, collapsed: set[str]):
+    arrow = "▼" if name in collapsed else "▲"
+    return [InlineKeyboardButton(
+        text=f"{arrow}  {title}  {arrow}",
+        callback_data=calls.MenuSection(name=name).pack(),
+        style="primary"
+    )]
+
+
+def menu_kb(chat_id: int | None = None):
+    collapsed = collapsed_sections(chat_id)
+    sections = [
+        ("settings", "НАСТРОЙКИ", [
+            [
+                InlineKeyboardButton(text="🔒 Авторизация", callback_data=calls.MenuNavigation(to="auth").pack()),
+                InlineKeyboardButton(text="🛜 Соединение", callback_data=calls.MenuNavigation(to="conn").pack()),
+            ],
+            [
+                InlineKeyboardButton(text="💬 Сообщения", callback_data=calls.MessagesPagination(page=0).pack()),
+                InlineKeyboardButton(text="❗ Команды", callback_data=calls.CustomCommandsPagination(page=0).pack()),
+            ],
+            [
+                InlineKeyboardButton(text="🚀 Авто-выдача", callback_data=calls.AutoDeliveriesPagination(page=0).pack()),
+                InlineKeyboardButton(text="📞 Авто-тикеты", callback_data=calls.MenuNavigation(to="tickets").pack()),
+            ],
+            [
+                InlineKeyboardButton(text="🔔 Уведомления", callback_data=calls.MenuNavigation(to="notifications").pack()),
+                InlineKeyboardButton(text="⚡ Быстрые ответы", callback_data=calls.FastRepliesPagination(page=0).pack()),
+            ],
+            [
+                InlineKeyboardButton(text="💸 Авто-вывод", callback_data=calls.MenuNavigation(to="withdrawal").pack()),
+                InlineKeyboardButton(text="🔧 Прочее", callback_data=calls.MenuNavigation(to="other").pack()),
+            ],
+            [InlineKeyboardButton(text="🚫 Чёрный список", callback_data=calls.BlacklistPagination(page=0).pack())],
+        ]),
+        ("control", "УПРАВЛЕНИЕ", [
+            [
+                InlineKeyboardButton(text="👤 Профиль", callback_data=calls.MenuNavigation(to="profile").pack()),
+                InlineKeyboardButton(text="📊 Статистика", callback_data=calls.StatsNavigation(to="day").pack()),
+            ],
+            [
+                InlineKeyboardButton(text="💬 Чаты", callback_data=calls.ChatsPagination(page=0).pack()),
+                InlineKeyboardButton(text="📋 Заказы", callback_data=calls.OrdersPagination(page=0).pack()),
+            ],
+            [
+                InlineKeyboardButton(text="🛍️ Лоты", callback_data=calls.LotsPagination(page=0).pack()),
+                InlineKeyboardButton(text="🌟 Отзывы", callback_data=calls.ReviewsPagination(page=0).pack()),
+            ],
+        ]),
+        ("system", "СИСТЕМА", [
+            [
+                InlineKeyboardButton(text="🔃 Обновления", callback_data=calls.MenuNavigation(to="updates").pack()),
+                InlineKeyboardButton(text="🗒️ Логи", callback_data=calls.MenuNavigation(to="logs").pack()),
+            ],
+            [
+                InlineKeyboardButton(text="🔌 Модули", callback_data=calls.ModulesPagination(page=0).pack()),
+                InlineKeyboardButton(text="🔑 Авторизации", callback_data=calls.SignedUsersPagination(page=0).pack())
+            ],
+            [InlineKeyboardButton(text="🗂 Конфиги", callback_data=calls.MenuNavigation(to="configs").pack())],
+        ]),
+        ("links", "ССЫЛКИ", [
+            [
+                InlineKeyboardButton(text="📢 Новости", url="https://t.me/friedfunpay"),
+                InlineKeyboardButton(text="🧩 Плагины", url="https://t.me/friedshopbot"),
+            ],
+            [
+                InlineKeyboardButton(text="👨‍💻 Разработчик", url="https://t.me/friedfluoride"),
+                InlineKeyboardButton(text="🐈‍⬛ GitHub", url="https://github.com/alleexxeeyy/funpay-universal"),
+            ]
+        ]),
     ]
+
+    rows = []
+    for name, title, section_rows in sections:
+        rows.append(_section_row(name, title, collapsed))
+        if name not in collapsed:
+            rows += section_rows
+
     kb = InlineKeyboardMarkup(inline_keyboard=rows)
     return kb
